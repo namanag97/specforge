@@ -1,37 +1,33 @@
 #!/bin/bash
-# Quick launcher for Web UI
+# SpecForge - Actually working launcher
 
-echo "🚀 Starting SpecForge Web UI..."
-echo ""
+set -e
 
-# Check if API key is set
+echo "🚀 Starting SpecForge..."
+
+# Use uv if available (you have it)
+if command -v uv &> /dev/null; then
+    echo "📦 Installing with uv..."
+    UV_HTTP_TIMEOUT=120 uv pip install streamlit sqlalchemy alembic python-dotenv pydantic pydantic-settings click rich langchain langchain-openai langgraph openai reportlab markdown2 jinja2 structlog python-json-logger python-dateutil pytz plotly --no-cache 2>/dev/null || true
+else
+    echo "❌ uv not found. Install with: curl -LsSf https://astral.sh/uv/install.sh | sh"
+    exit 1
+fi
+
+# Create dirs
+mkdir -p data logs output cache
+
+# Set API key if not set
 if [ -z "$GLM_API_KEY" ]; then
-    echo "⚠️  GLM_API_KEY not set"
-    echo "Set it with: export GLM_API_KEY=your-key-here"
-    echo "Or create .env file with GLM_API_KEY=your-key"
+    echo ""
+    echo "⚠️  Set API key:"
+    echo "export GLM_API_KEY=your-key"
     echo ""
 fi
 
-# Check if streamlit is installed
-if ! command -v streamlit &> /dev/null; then
-    echo "📦 Streamlit not found. Installing..."
-    pip install streamlit --user
-fi
+# Init DB
+python3 -c "from src.db import init_db; init_db()" 2>/dev/null || true
 
-# Initialize database if needed
-if [ ! -d "data" ]; then
-    mkdir -p data logs output cache backups
-fi
-
-if [ ! -f "data/spec_agent.db" ]; then
-    echo "🗄️  Initializing database..."
-    python3 -c "from src.db import init_db; init_db()" 2>/dev/null || python -c "from src.db import init_db; init_db()"
-fi
-
-echo "🌐 Opening Web UI at http://localhost:8501"
-echo ""
-echo "Press Ctrl+C to stop"
-echo ""
-
-# Start Streamlit
-streamlit run src/web_ui.py
+# Start
+echo "🌐 http://localhost:8501"
+python3 -m streamlit run src/web_ui.py
